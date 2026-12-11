@@ -8,7 +8,7 @@ valid_login($action_permission['read']);
 function top100($realmid, &$sqlr, &$sqlc)
 {
     global $lang_global;
-    global $output, $lang_top, $realm_db, $characters_db, $server, $itemperpage, $developer_test_mode, $multi_realm_mode;
+    global $output, $lang_top, $realm_db, $characters_db, $world_db, $server, $itemperpage, $developer_test_mode, $multi_realm_mode;
 
     $realm_id = $realmid;
     $sqlc->connect($characters_db[$realm_id]['addr'], $characters_db[$realm_id]['user'], $characters_db[$realm_id]['pass'], $characters_db[$realm_id]['name']);
@@ -32,11 +32,11 @@ function top100($realmid, &$sqlr, &$sqlc)
     $sort_order = (
         isset($_GET['sort_order'])
         && in_array($_GET['sort_order'], ['ASC', 'DESC'])
-    ) ? $_GET['sort_order'] : null;
+    ) ? $_GET['sort_order'] : (($order_by === 'name') ? 'ASC' : 'DESC');
 
     //==========================$_GET and SECURE end========================
 
-    $type_list = ['level', 'stat', 'defense', 'attack', 'resist', 'crit_hit', 'pvp'];
+    $type_list = ['level', 'stat', 'defense', 'attack', 'resist', 'crit_hit', 'pvp', 'ilvl'];
     if (in_array($type, $type_list));
     else
         $type = 'level';
@@ -47,10 +47,26 @@ function top100($realmid, &$sqlr, &$sqlc)
     $all_record = (($all_record < 100) ? $all_record : 100);
 
 
-    $result = $sqlc->query('SELECT characters.guid, BINARY characters.name AS name, characters.race, characters.class, characters.gender, characters.level, characters.totaltime, characters.online, characters.money, COALESCE(guild_member.guildid,0) as gname, character_stats.maxhealth as health, characters.power1 AS mana, character_stats.strength AS str, character_stats.agility AS agi, character_stats.stamina AS sta,
+    $ilvl_select = '';
+$ilvl_join = '';
+if ($type === 'ilvl')
+{
+$ilvl_select = ', COALESCE(g.avg_ilvl,0) AS avg_ilvl, COALESCE(g.max_ilvl,0) AS max_ilvl';
+$ilvl_join = 'LEFT JOIN (
+SELECT ci.guid, ROUND(AVG(it.ItemLevel),2) AS avg_ilvl, MAX(it.ItemLevel) AS max_ilvl
+FROM character_inventory ci
+INNER JOIN characters c_sub ON c_sub.guid = ci.guid AND c_sub.level >= 80
+INNER JOIN item_instance ii ON ci.item = ii.guid
+INNER JOIN `'.$world_db[$realm_id]['name'].'`.item_template it ON ii.itemEntry = it.entry
+WHERE ci.bag = 0 AND ci.slot <= 17 AND ci.slot != 3
+GROUP BY ci.guid
+) g ON g.guid = characters.guid ';
+}
+
+	$result = $sqlc->query('SELECT characters.guid, BINARY characters.name AS name, characters.race, characters.class, characters.gender, characters.level, characters.totaltime, characters.online, characters.money, COALESCE(guild_member.guildid,0) as gname, character_stats.maxhealth as health, characters.power1 AS mana, character_stats.strength AS str, character_stats.agility AS agi, character_stats.stamina AS sta,
                             character_stats.intellect AS intel, character_stats.spirit AS spi, character_stats.armor, character_stats.blockPct AS block, character_stats.dodgePct AS dodge, character_stats.parryPct AS parry, character_stats.attackPower AS ap, character_stats.rangedAttackPower AS ranged_ap, character_stats.resHoly AS holy, character_stats.resFire AS fire,
-                            character_stats.resNature AS nature, character_stats.resFrost AS frost, character_stats.resShadow AS shadow, character_stats.resArcane AS arcane, character_stats.critPct AS melee_crit, character_stats.rangedCritPct AS range_crit, characters.totalHonorPoints AS honor, characters.totalKills AS kills, characters.arenaPoints AS arena
-                            FROM characters LEFT JOIN character_stats ON character_stats.guid = characters.guid LEFT JOIN guild_member ON guild_member.guid = characters.guid WHERE characters.account NOT IN (SELECT AccountID FROM ' . $realm_db['name'] . '.account_access WHERE SecurityLevel > 1) ORDER BY '.$order_by.' '.$sort_order.' LIMIT '.$start.', '.$itemperpage.'');
+                            character_stats.resNature AS nature, character_stats.resFrost AS frost, character_stats.resShadow AS shadow, character_stats.resArcane AS arcane, character_stats.critPct AS melee_crit, character_stats.rangedCritPct AS range_crit, characters.totalHonorPoints AS honor, characters.totalKills AS kills, characters.arenaPoints AS arena'.$ilvl_select.'
+                            FROM characters LEFT JOIN character_stats ON character_stats.guid = characters.guid LEFT JOIN guild_member ON guild_member.guid = characters.guid '.$ilvl_join.'WHERE characters.account NOT IN (SELECT AccountID FROM ' . $realm_db['name'] . '.account_access WHERE SecurityLevel > 1) ORDER BY '.$order_by.' '.$sort_order.' LIMIT '.$start.', '.$itemperpage.'');
 
     //mindmg,maxdmg,minrangeddmg,maxrangeddmg,expertise,off_expertise,meleehit,rangehit,spellhit missing
 
@@ -84,7 +100,7 @@ function top100($realmid, &$sqlr, &$sqlc)
                                     '.$lang_top['pvp'].'
                                 </a>
                             </li>
-                        </ul>
+                        <li'.(($type === 'ilvl') ? ' id="selected"' : '').'><a href="top100.php?start='.$start.'&amp;type=ilvl&amp;order_by=avg_ilvl&amp;sort_order=DESC">Item Level</a></li></ul>
                     </div>
                     <div id="tab_content">
                         <table class="top_hidden" style="width: 720px">';
@@ -177,7 +193,7 @@ function top100($realmid, &$sqlr, &$sqlc)
                                 <th width="14%"><a href="'.buildTopUrl('honor', $type, $start, $sort_order).'" class="'.buildTopSortClass('honor', $order_by, $sort_order).'">'.$lang_top['honor_points'].'</a></th>
                                 <th width="14%"><a href="'.buildTopUrl('kills', $type, $start, $sort_order).'" class="'.buildTopSortClass('kills', $order_by, $sort_order).'">'.$lang_top['kills'].'</a></th>
                                 <th width="14%"><a href="'.buildTopUrl('arena', $type, $start, $sort_order).'" class="'.buildTopSortClass('arena', $order_by, $sort_order).'">'.$lang_top['arena_points'].'</a></th>';
-    }
+    } elseif ($type === 'ilvl') { $output .= '<th width="31%"><a href="'.buildTopUrl('avg_ilvl', $type, $start, $sort_order).'" class="'.buildTopSortClass('avg_ilvl', $order_by, $sort_order).'">Avg iLvl</a></th><th width="31%"><a href="'.buildTopUrl('max_ilvl', $type, $start, $sort_order).'" class="'.buildTopSortClass('max_ilvl', $order_by, $sort_order).'">Max iLvl</a></th>'; }
     $output .= '
                             </tr>';
     $i=0;
@@ -186,7 +202,7 @@ function top100($realmid, &$sqlr, &$sqlc)
         $output .= '
                             <tr valign="top">
                                 <td>'.(++$i+$start).'</td>
-                                <td><a href="char.php?id='.$char['guid'].'&amp;realm='.$realm_id.'">'.htmlentities($char['name']).'</a></td>
+                                <td><a href="char.php?id='.$char['guid'].'&amp;realm='.$realm_id.'">'.(trim($char['name']) !== '' ? htmlspecialchars($char['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '[Sin nombre - GUID: '.$char['guid'].']').'</a></td>
                                 <td>
                                     <img src="img/c_icons/'.$char['race'].'-'.$char['gender'].'.gif" alt="'.char_get_race_name($char['race']).'" onmousemove="toolTip(\''.char_get_race_name($char['race']).'\', \'item_tooltip\')" onmouseout="toolTip()" />
                                     <img src="img/c_icons/'.$char['class'].'.gif" alt="'.char_get_class_name($char['class']).'" onmousemove="toolTip(\''.char_get_class_name($char['class']).'\', \'item_tooltip\')" onmouseout="toolTip()" />
@@ -260,8 +276,7 @@ function top100($realmid, &$sqlr, &$sqlc)
                                 <td align="left"><img src="img/ranks/rank'.char_get_pvp_rank_id($char['honor'], char_get_side_id($char['race'])).'.gif" alt=""></img> '.char_get_pvp_rank_name($char['honor'], char_get_side_id($char['race'])).'</td>
                                 <td>'.$char['honor'].'</td>
                                 <td>'.$char['kills'].'</td>
-                                <td>'.$char['arena'].'</td>';
-        }
+                                <td>'.$char['arena'].'</td>'; } elseif ($type === 'ilvl') { $output .= '<td><b>'.$char['avg_ilvl'].'</b></td><td>'.$char['max_ilvl'].'</td>'; }
         $output .= '
                             </tr>';
     }
