@@ -248,6 +248,7 @@ $lang_header =
   'mail' => 'Nachrichten',
   'tickets' => 'Tickets',
   'banned_list' => 'Bannliste',
+	'deleted_chars' => 'Deleted Characters',
   'quest_tracker' => 'Quest Tracker',
   'cleanup' => 'Aufr&auml;umen',
 

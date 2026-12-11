@@ -252,6 +252,7 @@ function lang_header()
     'mail' => 'Correo',
     'tickets' => 'Tickets',
     'banned_list' => 'Lista de baneados',
+	'deleted_chars' => 'Personajes Borrados',
   'quest_tracker' => 'Rastreador de misiones',
     'cleanup' => 'Limpieza',
 
