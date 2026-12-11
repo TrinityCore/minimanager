@@ -52,7 +52,7 @@ $ilvl_join = '';
 if ($type === 'ilvl')
 {
 $ilvl_select = ', COALESCE(g.avg_ilvl,0) AS avg_ilvl, COALESCE(g.max_ilvl,0) AS max_ilvl';
-$ilvl_join = 'LEFT JOIN (
+$ilvl_join = 'INNER JOIN (
 SELECT ci.guid, ROUND(AVG(it.ItemLevel),2) AS avg_ilvl, MAX(it.ItemLevel) AS max_ilvl
 FROM character_inventory ci
 INNER JOIN characters c_sub ON c_sub.guid = ci.guid AND c_sub.level >= 80
@@ -66,7 +66,7 @@ GROUP BY ci.guid
 	$result = $sqlc->query('SELECT characters.guid, BINARY characters.name AS name, characters.race, characters.class, characters.gender, characters.level, characters.totaltime, characters.online, characters.money, COALESCE(guild_member.guildid,0) as gname, character_stats.maxhealth as health, characters.power1 AS mana, character_stats.strength AS str, character_stats.agility AS agi, character_stats.stamina AS sta,
                             character_stats.intellect AS intel, character_stats.spirit AS spi, character_stats.armor, character_stats.blockPct AS block, character_stats.dodgePct AS dodge, character_stats.parryPct AS parry, character_stats.attackPower AS ap, character_stats.rangedAttackPower AS ranged_ap, character_stats.resHoly AS holy, character_stats.resFire AS fire,
                             character_stats.resNature AS nature, character_stats.resFrost AS frost, character_stats.resShadow AS shadow, character_stats.resArcane AS arcane, character_stats.critPct AS melee_crit, character_stats.rangedCritPct AS range_crit, characters.totalHonorPoints AS honor, characters.totalKills AS kills, characters.arenaPoints AS arena'.$ilvl_select.'
-                            FROM characters LEFT JOIN character_stats ON character_stats.guid = characters.guid LEFT JOIN guild_member ON guild_member.guid = characters.guid '.$ilvl_join.'WHERE characters.account NOT IN (SELECT AccountID FROM ' . $realm_db['name'] . '.account_access WHERE SecurityLevel > 1) ORDER BY '.$order_by.' '.$sort_order.' LIMIT '.$start.', '.$itemperpage.'');
+                            FROM characters LEFT JOIN character_stats ON character_stats.guid = characters.guid LEFT JOIN guild_member ON guild_member.guid = characters.guid '.$ilvl_join.'WHERE '.($type === 'ilvl' ? 'characters.level >= 80 AND ' : '').'characters.account NOT IN (SELECT AccountID FROM ' . $realm_db['name'] . '.account_access WHERE SecurityLevel > 1) ORDER BY '.$order_by.' '.$sort_order.' LIMIT '.$start.', '.$itemperpage.'');
 
     //mindmg,maxdmg,minrangeddmg,maxrangeddmg,expertise,off_expertise,meleehit,rangehit,spellhit missing
 
